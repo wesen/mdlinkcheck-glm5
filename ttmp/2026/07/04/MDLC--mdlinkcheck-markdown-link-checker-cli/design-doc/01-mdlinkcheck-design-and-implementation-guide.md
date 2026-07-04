@@ -14,6 +14,8 @@ RelatedFiles:
     - Path: TASK.md.txt
       Note: Frozen spec the design implements (invocation
     - Path: TASK.md.txt:Frozen task specification (invocation, exit codes, slug algorithm, JSON schema)
+    - Path: mdlinkcheck/reporter.py
+      Note: render_json/render_human realizing design section 6.4 (commit eb049a3)
     - Path: test_acceptance.py
       Note: Held-out grading suite; every design rule is mapped to a test in section 7
     - Path: test_acceptance.py:Held-out acceptance suite that grades the implementation
@@ -23,6 +25,7 @@ LastUpdated: 2026-07-04T17:00:00-04:00
 WhatFor: Onboarding an intern to implement mdlinkcheck from scratch, passing the frozen contract and the held-out acceptance suite.
 WhenToUse: Read first when starting work on ticket MDLC; follow the phased plan and decision records.
 ---
+
 
 
 

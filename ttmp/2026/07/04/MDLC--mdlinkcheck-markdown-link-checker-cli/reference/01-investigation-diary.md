@@ -14,6 +14,12 @@ RelatedFiles:
     - Path: TASK.md.txt
       Note: Spec analyzed during investigation
     - Path: TASK.md.txt:Source spec analyzed for requirements
+    - Path: mdlinkcheck/cli.py
+      Note: argparse + run_scan + exit codes 0/1/2 (commit eb049a3)
+    - Path: mdlinkcheck/parser.py
+      Note: Slug algo + fences + inline/reference parsing (commit eb049a3)
+    - Path: mdlinkcheck/resolver.py
+      Note: Classification + lazy AnchorCache; non-UTF-8 robustness fix (commit eb049a3)
     - Path: test_acceptance.py:Held-out suite mapped rule-by-rule
     - Path: ttmp/2026/07/04/MDLC--mdlinkcheck-markdown-link-checker-cli/design-doc/01-mdlinkcheck-design-and-implementation-guide.md:Primary deliverable produced this step
 ExternalSources: []
@@ -22,6 +28,9 @@ LastUpdated: 2026-07-04T17:05:00-04:00
 WhatFor: Resume point for ticket MDLC; captures what was decided and why.
 WhenToUse: Read before continuing MDLC work.
 ---
+
+
+
 
 
 # Diary
@@ -154,3 +163,102 @@ records, a rule→test reference table, and a phased plan.
   `slugify("FAQ & Help") == "faq--help"`.
 - Acceptance run (to be used in Phase 6):
   `MDLC_REPO=$(pwd) python -m pytest test_acceptance.py -v`.
+
+## Step 2: Implement the tool per the design (Phases 0-7)
+
+This step turned the design doc into working code. Following the phased plan
+verbatim, I built the six-module package, wrote unit tests for the four tricky
+areas the quality bar names (slug, fences, references, path resolution), added
+integration tests via `cli.run_scan`, and validated against the held-out
+acceptance suite. The implementation passed all 26 acceptance tests on the
+first run, before any unit tests existed.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Implement"
+
+**Assistant interpretation:** Implement the mdlinkcheck tool end to end per the design doc in ticket MDLC (the phased plan in section 11), including unit tests, README, and validation against the held-out acceptance suite.
+
+**Inferred user intent:** Produce a passing, dependency-free implementation of the frozen contract that a reviewer can validate with `MDLC_REPO=$(pwd) python -m pytest test_acceptance.py`.
+
+**Commit (code):** `eb049a3` — "Implement mdlinkcheck: pure-stdlib Markdown link checker CLI"; `4cd4abd` — "Add .gitignore; untrack Python bytecode caches".
+
+### What I did
+- Created the package exactly as laid out in design section 10:
+  `mdlinkcheck/{__init__,__main__,cli,model,parser,resolver,reporter}.py`.
+- Transcribed the slug algorithm, classification decision tree, and
+  `run_scan`/`main` orchestration directly from the design pseudocode.
+- Wrote 47 unit/integration tests across `tests/test_{slug,fences,references,paths,reporter,cli}.py`.
+- Wrote `README.md` (usage, exit codes, JSON schema, link forms, limitations).
+- Added a `.gitignore` for `__pycache__`/`.pyc` and untracked bytecode I had
+  accidentally committed in `eb049a3`.
+
+### Why
+- The design doc was already evidence-backed and decision-justified, so the
+  implementation was a faithful transcription rather than a fresh design pass.
+- Writing unit tests per tricky area is required by `TASK.md.txt:104`.
+
+### What worked
+- All 26 held-out acceptance tests passed on the first run, before unit tests
+  were written — confirming the design's rule->test mapping was accurate.
+- Full suite: 73 passing (47 unit/integration + 26 acceptance) in ~1.3s.
+- Manual smoke test confirmed exit 1 (broken), sorted broken list, JSON mode,
+  and exit 2 for a nonexistent directory.
+
+### What didn't work
+- I accidentally committed `__pycache__/` bytecode in `eb049a3`. Fixed in
+  `4cd4abd` by adding `.gitignore` and `git rm --cached` the artifacts.
+- A manual smoke test scanning all of `/tmp` hit a non-UTF-8 file and crashed
+  with `UnicodeDecodeError` (a `ValueError`, not `OSError`, so my `except
+  OSError` missed it). See "What was tricky" below.
+
+### What I learned
+- `UnicodeDecodeError` inherits from `ValueError`, not `OSError` — a classic
+  Python gotcha. Catching `OSError` alone is not enough around `read_text`.
+- The acceptance suite only ever feeds clean UTF-8 (via `write_text(...,
+  encoding="utf-8")`), so the encoding bug was invisible to it and only
+  surfaced under a real-world smoke test. Unit tests for robustness matter.
+- `python -m mdlinkcheck` resolves the package from `cwd`, so running the
+  acceptance suite with `MDLC_REPO=$(pwd)` works with no install step.
+
+### What was tricky to build
+- **Non-UTF-8 file robustness.** Symptom: scanning `/tmp` crashed with
+  `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa3`. Cause: a stray
+  `.md`-suffixed file in `/tmp` contained a Latin-1 byte, and
+  `Path.read_text(encoding="utf-8")` raised a `ValueError` subclass that my
+  `except OSError` did not catch. Fix: switched both read sites
+  (`cli.run_scan` and `resolver.AnchorCache.anchors_for`) to
+  `read_text(encoding="utf-8", errors="replace")` so one bad byte cannot abort
+  a scan. Added `tests/test_cli.py::test_scan_does_not_crash_on_non_utf8_file`
+  to lock the behavior in.
+- **`broken` sorting at one chokepoint.** Implemented once in
+  `Report.to_dict` (and again in `render_human`) so the invariant cannot be
+  forgotten regardless of call path.
+
+### What warrants a second pair of eyes
+- `resolver.classify`: confirm the file-before-anchor ordering holds for every
+  branch, and that external-scheme detection happens *after* the empty-target
+  check (so `[x]()` is `empty-target`, never skipped as a malformed external).
+- `parser._is_fence_line`: the toggle heuristic mishandles a fence opened with
+  ``` and "closed" with `~~~` (they'd cancel each other). Accepted per
+  decision D2; document if real repos hit it.
+- Decision D4 (reference-link JSON `target` = resolved target): confirm
+  reviewers accept inline vs reference links reporting different "rawness."
+
+### What should be done in the future
+- Optionally support shortcut reference links (`[label]`) and setext headings
+  if the real target repo needs them (open questions Q1/Q2).
+- Consider a `pyproject.toml` / console script only if a packaging story is
+  later desired; not needed for the graded `python -m` invocation.
+
+### Code review instructions
+- Start at `mdlinkcheck/cli.py` (`main` + `run_scan`) for the end-to-end flow.
+- Then `mdlinkcheck/parser.py` (`slugify`, `parse_markdown`) and
+  `mdlinkcheck/resolver.py` (`classify`, `AnchorCache`).
+- Validate: `MDLC_REPO=$(pwd) python -m pytest test_acceptance.py -v` (26)
+  and `python -m pytest tests/ -q` (47).
+
+### Technical details
+- Package version: `mdlinkcheck.__version__ == "1.0.0"`.
+- Test counts: 47 unit/integration + 26 acceptance = 73 total.
+- Commits: `eb049a3` (implementation), `4cd4abd` (gitignore/pycache cleanup).

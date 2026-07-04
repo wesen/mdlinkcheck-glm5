@@ -22,3 +22,12 @@ Uploaded design + diary bundle to reMarkable at /ai/2026/07/04/MDLC (dry-run the
 
 - /home/manuel/code/wesen/2026-07-04--mdlint-glm5/ttmp/2026/07/04/MDLC--mdlinkcheck-markdown-link-checker-cli/design-doc/01-mdlinkcheck-design-and-implementation-guide.md — Uploaded PDF source
 
+
+## 2026-07-04
+
+Implemented mdlinkcheck: 6-module pure-stdlib package (parser/resolver/cli/reporter/model/__main__), 47 unit/integration tests + README. All 26 held-out acceptance tests pass (73 total). Fixed non-UTF-8 robustness (UnicodeDecodeError is ValueError not OSError). Commits eb049a3, 4cd4abd.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-07-04--mdlint-glm5/mdlinkcheck/cli.py — run_scan + exit codes (commit eb049a3)
+
