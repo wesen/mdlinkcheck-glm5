@@ -6,4 +6,4 @@
 
 - [ ] Implement mdlinkcheck per design Phases 0-7
 - [x] Author design & implementation guide (intern-ready)
-- [ ] Upload design + diary bundle to reMarkable
+- [x] Upload design + diary bundle to reMarkable

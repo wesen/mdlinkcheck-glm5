@@ -5,6 +5,14 @@ topics:
       description: Backend services
     - slug: websocket
       description: WebSocket lifecycle & events
+    - slug: python
+      description: Python language and tooling
+    - slug: cli
+      description: Command-line interface tooling
+    - slug: markdown
+      description: Markdown parsing and processing
+    - slug: testing
+      description: Test design, fixtures, and acceptance suites
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes
