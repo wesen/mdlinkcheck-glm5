@@ -1,0 +1,107 @@
+# Task: mdlinkcheck — Markdown Link Checker
+
+Build a Python command-line tool that validates internal links in a directory of
+Markdown files. Pure standard library only — no third-party runtime dependencies.
+Python 3.11+.
+
+## Invocation contract (FROZEN — do not deviate)
+
+The tool MUST be runnable from the repo root as:
+
+```
+python -m mdlinkcheck <directory> [--json] [--ignore GLOB]...
+```
+
+- `<directory>`: root to scan recursively for `*.md` files.
+- `--json`: emit the machine-readable JSON report (schema below) to stdout
+  instead of the human-readable report.
+- `--ignore GLOB`: may be given multiple times. Each is an fnmatch-style glob
+  matched against the file's path RELATIVE to `<directory>` (forward slashes).
+  Matching files are not scanned AND links pointing at them are still checked
+  normally (ignore affects scanning only, not link targets).
+
+### Exit codes (FROZEN)
+
+- `0` — scan completed, no broken links.
+- `1` — scan completed, one or more broken links found.
+- `2` — usage error (missing/nonexistent directory, unknown flag).
+
+## What counts as a link
+
+Within each scanned `.md` file, detect:
+
+1. **Inline links**: `[text](target)` — including image links `![alt](target)`.
+2. **Reference-style links**: `[text][label]` plus definitions of the form
+   `[label]: target` on their own line. Labels match case-insensitively.
+
+Links inside **fenced code blocks** (``` or ~~~ fences) MUST NOT be checked.
+(Handling of inline code spans is implementer's choice and will not be graded.)
+
+## Link classification and validation
+
+For each detected link target:
+
+- **External**: scheme `http:`, `https:`, or `mailto:` → SKIPPED (never
+  checked over the network), counted in `links_skipped`.
+- **Empty target** (`[x]()`) → broken, reason `empty-target`.
+- **Undefined reference**: `[text][label]` with no matching definition →
+  broken, reason `undefined-reference`.
+- **Internal file link** (e.g. `docs/other.md`, `../img/pic.png`): resolve
+  relative to the CONTAINING file's directory. If the resolved path does not
+  exist (file OR directory is acceptable as a target) → broken, reason
+  `missing-file`.
+- **Anchor link**: a target with a `#fragment`:
+  - `#section` alone → anchor must exist in the SAME file.
+  - `other.md#section` → `other.md` must exist (else `missing-file`) AND the
+    anchor must exist in `other.md` (else `missing-anchor`).
+
+### Anchor resolution (FROZEN slug algorithm)
+
+Anchors are generated from ATX headings (`#` through `######`) of the target
+file, using this exact slug algorithm (GitHub-compatible subset):
+
+1. Take the heading text after the `#` marks, strip leading/trailing whitespace.
+2. Lowercase it.
+3. Remove every character that is not a lowercase letter, digit, space, or hyphen.
+4. Replace each space with a hyphen (two consecutive spaces → two hyphens).
+
+Example: `## FAQ & Help` → slug `faq--help`. Duplicate-heading numbering
+(`-1`, `-2` suffixes) is NOT required and will not be graded.
+
+Headings inside fenced code blocks do not produce anchors.
+
+## JSON report schema (FROZEN)
+
+```json
+{
+  "files_scanned": <int>,
+  "links_checked": <int>,
+  "links_skipped": <int>,
+  "broken": [
+    {
+      "file": "<path relative to <directory>, forward slashes>",
+      "line": <int, 1-indexed line of the link occurrence>,
+      "target": "<the raw link target as written>",
+      "reason": "missing-file" | "missing-anchor" | "undefined-reference" | "empty-target"
+    }
+  ]
+}
+```
+
+- `links_checked` counts links that were actually validated (broken or not).
+  Skipped external links are NOT included in `links_checked`.
+- `broken` sorted by (`file`, `line`) ascending.
+
+## Human-readable output
+
+When `--json` is absent, print a readable report: a summary line with counts
+and one line per broken link (file, line, target, reason). Exact formatting is
+implementer's choice; exit codes and JSON mode are the graded contract.
+
+## Quality expectations
+
+- Sensible module structure (parsing, resolution, reporting separable).
+- Unit tests for the tricky parts (slug algorithm, fenced-block exclusion,
+  reference links, relative path resolution). Tests must pass via
+  `python -m pytest` if pytest is used, or `python -m unittest` otherwise.
+- A short README.md documenting usage.
