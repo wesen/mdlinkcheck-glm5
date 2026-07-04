@@ -1,0 +1,10 @@
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
+# pytest caches
+.pytest_cache/
+
+# Editor / OS noise
+.DS_Store
+*.swp
